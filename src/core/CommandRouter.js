@@ -5,9 +5,7 @@ const {
     ModalBuilder,
     TextInputBuilder,
     TextInputStyle,
-    MessageFlags,
-    SectionBuilder,
-    ThumbnailBuilder
+    MessageFlags
 } = require('discord.js');
 
 const config = require('../../config');
@@ -54,6 +52,10 @@ class CommandRouter {
         return this.sessions.get(userId);
     }
 
+    _editButton() {
+        return new ButtonBuilder().setCustomId('bc_edit').setEmoji(config.emojis.pen).setLabel('Edit').setStyle(ButtonStyle.Success);
+    }
+
     buildTypePicker(text, guild) {
         const preview = text.length > MAX_PREV_LEN ? text.slice(0, MAX_PREV_LEN) + '…' : text;
         return buildContainer(config.colors.main,
@@ -63,6 +65,7 @@ class CommandRouter {
             new ActionRowBuilder().addComponents(
                 new ButtonBuilder().setCustomId('bc_type_normal').setEmoji(config.emojis.msg).setLabel('Normal').setStyle(ButtonStyle.Secondary),
                 new ButtonBuilder().setCustomId('bc_type_embed').setEmoji(config.emojis.emmsg).setLabel('Embed').setStyle(ButtonStyle.Secondary),
+                this._editButton(),
                 new ButtonBuilder().setCustomId('bc_cancel').setEmoji(config.emojis.cancel).setLabel('Cancel').setStyle(ButtonStyle.Danger)
             )
         );
@@ -94,6 +97,7 @@ class CommandRouter {
             sep(),
             new ActionRowBuilder().addComponents(
                 new ButtonBuilder().setCustomId('bc_confirm').setEmoji(config.emojis.done).setLabel('Confirm').setStyle(ButtonStyle.Success),
+                this._editButton(),
                 new ButtonBuilder().setCustomId('bc_cancel').setEmoji(config.emojis.cancel).setLabel('Cancel').setStyle(ButtonStyle.Danger)
             )
         );
@@ -158,6 +162,25 @@ class CommandRouter {
             if (!broadcastText)
                 return interaction.reply({ content: '❌ Session expired. Please start over.', flags: MessageFlags.Ephemeral });
 
+            if (id === 'bc_edit') {
+                return interaction.showModal(
+                    new ModalBuilder()
+                        .setCustomId('modal_bc_edit')
+                        .setTitle('Edit Message')
+                        .addComponents(
+                            new ActionRowBuilder().addComponents(
+                                new TextInputBuilder()
+                                    .setCustomId('bc_text')
+                                    .setLabel('Your message')
+                                    .setStyle(TextInputStyle.Paragraph)
+                                    .setValue(broadcastText)
+                                    .setMaxLength(MAX_BC_LEN)
+                                    .setRequired(true)
+                            )
+                        )
+                );
+            }
+
             if (id === 'bc_type_normal') {
                 const prev = this.getSession(userId) || {};
                 this.setBroadcastSession(userId, broadcastText, { ...prev, msgType: 'normal' });
@@ -178,7 +201,7 @@ class CommandRouter {
                                     .setCustomId('embed_title')
                                     .setLabel('Embed Title')
                                     .setStyle(TextInputStyle.Short)
-                                    .setPlaceholder('e.g. Announcement')
+                                    .setPlaceholder('exp: Announcement')
                                     .setMaxLength(256)
                                     .setRequired(true)
                             ),
@@ -187,7 +210,7 @@ class CommandRouter {
                                     .setCustomId('embed_footer')
                                     .setLabel('Footer Text (optional)')
                                     .setStyle(TextInputStyle.Short)
-                                    .setPlaceholder('e.g. Nova Realm™ Broadcast • 2026')
+                                    .setPlaceholder('exp: Nova Realm Broadcast')
                                     .setMaxLength(256)
                                     .setRequired(false)
                             ),
@@ -196,7 +219,7 @@ class CommandRouter {
                                     .setCustomId('embed_link')
                                     .setLabel('Button Link (optional)')
                                     .setStyle(TextInputStyle.Short)
-                                    .setPlaceholder('e.g. https://discord.gg/z77Akyq2EE')
+                                    .setPlaceholder('exp: https://discord.gg/z77Akyq2EE')
                                     .setMaxLength(512)
                                     .setRequired(false)
                             )
@@ -255,6 +278,29 @@ class CommandRouter {
 
                 await interaction.reply({ components: [this.buildTypePicker(text, interaction.guild)], flags: MessageFlags.IsComponentsV2 });
                 logger.info(`Modal bc by ${interaction.user.tag}`);
+                return;
+            }
+
+            if (interaction.customId === 'modal_bc_edit') {
+                const userId = interaction.user.id;
+                const text   = interaction.fields.getTextInputValue('bc_text').trim();
+
+                if (!this.getBroadcastText(userId))
+                    return interaction.reply({ content: '❌ Session expired. Please start over.', flags: MessageFlags.Ephemeral });
+                if (!text)
+                    return interaction.reply({ content: '❌ Message cannot be empty.', flags: MessageFlags.Ephemeral });
+                if (text.length > MAX_BC_LEN)
+                    return interaction.reply({ content: `❌ Message too long! Max is **${MAX_BC_LEN}** chars. Yours is **${text.length}**.`, flags: MessageFlags.Ephemeral });
+
+                const { targetMembers, ...prev } = this.getSession(userId) || {};
+                this.setBroadcastSession(userId, text, prev);
+
+                const panel = prev.msgType
+                    ? this.buildBcPanel(text, prev.msgType, interaction.guild)
+                    : this.buildTypePicker(text, interaction.guild);
+
+                await interaction.update({ components: [panel], flags: MessageFlags.IsComponentsV2 });
+                logger.info(`Message edited by ${interaction.user.tag}`);
                 return;
             }
 
