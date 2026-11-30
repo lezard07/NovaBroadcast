@@ -28,7 +28,7 @@ module.exports = {
             header,
             txt(
                 `**${e.less} Control Panel**\n- Use \`${p}cp\` or \`/cp\` to open the main control panel. From there you can launch broadcasts and check system status with a single button click.\n` +
-                `**${e.right} Broadcast**\n- Send direct message broadcasts to your entire server or filter by member status (all, online, or offline). Choose between normal text messages or rich embeds with custom titles and colors.\n` +
+                `**${e.right} Broadcast**\n- Send direct message broadcasts to your entire server or filter by member status (all, online, or offline). Choose between normal text messages or rich embeds with custom titles and the configured accent color.\n` +
                 `**${e.right} Status**\n- View real-time statistics including total member count, active bot clients, estimated broadcast completion time, and current processing speed.\n` +
                 `**${e.less} Bot Management**\n` +
                 `**${e.right} Add Bots** — \`${p}add\` or \`/add\`\n- Generate invite links for all secondary bots with Administrator permission. Use this to quickly add all bots to a new server.\n` +
