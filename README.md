@@ -53,7 +53,7 @@ Edit `config.json` before starting. Replace the empty token values with your bot
     "reportChannelId": "YOUR_REPORT_CHANNEL_ID"
   },
   "colors": {
-    "main": "#FFFFFF",
+    "main": "#F2F3F5",
     "success": "#57F287",
     "warning": "#FEE75C",
     "error": "#ED4245",
