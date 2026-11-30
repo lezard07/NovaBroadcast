@@ -53,13 +53,51 @@ class CommandRouter {
     }
 
     _editButton() {
-        return new ButtonBuilder().setCustomId('bc_edit').setEmoji(config.emojis.pen).setLabel('Edit').setStyle(ButtonStyle.Success);
+        return new ButtonBuilder().setCustomId('bc_edit').setEmoji('✏️').setLabel('Edit').setStyle(ButtonStyle.Primary);
+    }
+
+    async _findTargetMember(guild, input) {
+        const cleanId = input.replace(/[<@!>]/g, '');
+
+        if (/^\d{17,20}$/.test(cleanId)) {
+            const byId = await guild.members.fetch(cleanId).catch(() => null);
+            if (byId) return { member: byId, ambiguous: false };
+        }
+
+        const query = input.trim().replace(/^@/, '').toLowerCase();
+        if (!query) return { member: null, ambiguous: false };
+
+        const candidates = new Map();
+        try {
+            const results = await guild.members.search({ query, limit: 10 });
+            results.forEach(m => candidates.set(m.id, m));
+        } catch (e) {
+            logger.debug(`Member search failed: ${e.message}`);
+        }
+        guild.members.cache.forEach(m => candidates.set(m.id, m));
+
+        const exact = [...candidates.values()].filter(m =>
+            m.user.username.toLowerCase() === query ||
+            m.user.tag.toLowerCase() === query ||
+            m.displayName.toLowerCase() === query
+        );
+
+        if (exact.length === 1) return { member: exact[0], ambiguous: false };
+        if (exact.length === 0) return { member: null, ambiguous: false };
+
+        const byUsername = exact.filter(m =>
+            m.user.username.toLowerCase() === query ||
+            m.user.tag.toLowerCase() === query
+        );
+        if (byUsername.length === 1) return { member: byUsername[0], ambiguous: false };
+
+        return { member: null, ambiguous: true };
     }
 
     buildTypePicker(text, guild) {
         const preview = text.length > MAX_PREV_LEN ? text.slice(0, MAX_PREV_LEN) + '…' : text;
         return buildContainer(config.colors.main,
-            headerSection(guild, `**## ${config.emojis.dot} Choose Message Type**`, '- Choose how you want to deliver your broadcast message. You can send it as a simple normal text message that appears clean and direct in the member\'s DMs, or as a rich embed with a custom title, accent color, and formatted layout for a more professional and eye-catching appearance.'),
+            headerSection(guild, `**## ${config.emojis.dot} Choose Message Type**`, '- Choose how you want to deliver your broadcast message. You can send it as a simple normal text message that appears clean and direct in the member\'s DMs, or as a rich embed with a custom title, the configured accent color, and formatted layout for a more professional and eye-catching appearance.'),
             txt(`**${config.emojis.right} Message Preview**\n\`\`\`${preview}\`\`\``),
             sep(),
             new ActionRowBuilder().addComponents(
@@ -84,7 +122,8 @@ class CommandRouter {
                 new ButtonBuilder().setCustomId('target_offline').setEmoji(config.emojis.offline).setLabel('Offline').setStyle(ButtonStyle.Secondary),
                 new ButtonBuilder().setCustomId('target_person').setEmoji(config.emojis.person).setLabel('Personne').setStyle(ButtonStyle.Secondary),
                 new ButtonBuilder().setCustomId('bc_cancel').setEmoji(config.emojis.cancel).setLabel('Cancel').setStyle(ButtonStyle.Danger)
-            )
+            ),
+            new ActionRowBuilder().addComponents(this._editButton())
         );
     }
 
@@ -348,41 +387,22 @@ class CommandRouter {
                 await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
                 const input = interaction.fields.getTextInputValue('person_user').trim();
-                const cleanId = input.replace(/[<@!>]/g, '');
+                const { member: targetMember, ambiguous } = await this._findTargetMember(interaction.guild, input);
 
-                let targetMember = null;
-                if (/^\d{17,20}$/.test(cleanId)) {
-                    targetMember = await interaction.guild.members.fetch(cleanId).catch(() => null);
-                }
-
-                if (!targetMember) {
-                    try {
-                        const searchResults = await interaction.guild.members.search({ query: input, limit: 5 });
-                        if (searchResults?.size > 0) {
-                            targetMember = searchResults.find(m =>
-                                m.user.username.toLowerCase() === input.toLowerCase() ||
-                                m.user.tag.toLowerCase() === input.toLowerCase() ||
-                                m.displayName.toLowerCase() === input.toLowerCase()
-                            ) || searchResults.first();
-                        }
-                    } catch (e) {
-                        logger.debug(`Member search failed: ${e.message}`);
-                    }
-                }
-
-                if (!targetMember) {
-                    targetMember = interaction.guild.members.cache.find(m =>
-                        m.id === cleanId ||
-                        m.user.username.toLowerCase() === input.toLowerCase() ||
-                        m.user.tag.toLowerCase() === input.toLowerCase() ||
-                        m.displayName.toLowerCase() === input.toLowerCase()
-                    );
+                if (ambiguous) {
+                    return interaction.editReply({
+                        components: [buildContainer(config.colors.error,
+                            headerSection(interaction.guild, `**## ${config.emojis.dot} Multiple Matches**`, `- More than one member matches this name. Please use the exact **User ID** or **username** to avoid sending the message to the wrong person.`),
+                            sep()
+                        )],
+                        flags: MessageFlags.IsComponentsV2
+                    });
                 }
 
                 if (!targetMember) {
                     return interaction.editReply({
                         components: [buildContainer(config.colors.error,
-                            headerSection(interaction.guild, `**## ${config.emojis.dot} User Not Found**`, `- Please check the server and enter the correct user.`),
+                            headerSection(interaction.guild, `**## ${config.emojis.dot} User Not Found**`, `- No member matches this input exactly. Please check the spelling or use the **User ID**.`),
                             sep()
                         )],
                         flags: MessageFlags.IsComponentsV2
