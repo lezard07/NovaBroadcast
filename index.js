@@ -1,4 +1,4 @@
-const { Client, GatewayIntentBits, Partials, REST, Routes, Collection } = require('discord.js');
+const { Client, GatewayIntentBits, Partials, Routes, Collection } = require('discord.js');
 const fs = require('fs');
 const path = require('path');
 const config = require('./config.json');
@@ -86,10 +86,7 @@ const registerSlash = async (client) => {
     if (!body.length) return;
 
     try {
-        const rest = new REST({ version: '10' })
-            .setToken(config.bot.tokens[0]);
-
-        await rest.put(
+        await client.rest.put(
             Routes.applicationGuildCommands(
                 client.user.id,
                 config.server.guildId
@@ -97,9 +94,9 @@ const registerSlash = async (client) => {
             { body }
         );
 
-        logger.info(`✅ Registered ${body.length} slash command(s)`);
+        logger.info(`✅ Registered ${body.length} slash command(s) on ${client.user.tag}`);
     } catch (e) {
-        logger.error(`Slash registration failed: ${e.message}`);
+        logger.error(`Slash registration failed for ${client.user.tag}: ${e.message}`);
     }
 };
 
