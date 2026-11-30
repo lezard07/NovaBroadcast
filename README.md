@@ -93,7 +93,7 @@ Edit `config.json` before starting. Replace the empty token values with your bot
 | `emojis` | Full Discord emoji strings used in the panels. |
 | `prefix` | Prefix for text commands; the default is `+`. |
 
-The embed color is configured through `colors.main`; there is no per-message color field in the embed modal. Discord displays an embed color as its accent stripe.
+The embed color is configured through `colors.main`; there is no per-message color field in the embed modal. Discord displays an embed color as its accent stripe. The same `main` color is also used by the control panels.
 
 ## Running
 
@@ -117,7 +117,7 @@ Commands and broadcast controls are restricted to members with the configured `b
 1. Run `/cp` or `+cp` and click **Broadcast**.
 2. Enter the message. You can edit it again before confirming a group broadcast.
 3. Choose **Normal** or **Embed**. For an embed, enter a title and optionally add footer text or a link button.
-4. Choose **All Members**, **Online**, **Offline**, or **Personne** to send to one member by ID or name.
+4. Choose **All Members**, **Online**, **Offline**, or **Personne** to send to one member by ID or exact username/display name. If a name matches multiple members, use the member's ID.
 5. For a group target, review the recipient count and click **Confirm** to start, or **Cancel** to stop.
 
 The online filter includes online, idle, and Do Not Disturb members. A single-member send is delivered directly to the selected member.
