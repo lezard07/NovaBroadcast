@@ -63,7 +63,7 @@ class BroadcastEngine {
     }
 
     _parseColor(value) {
-        if (typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 0xFFFFFF) return value;
+        if (typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 0xF2F3F5) return value;
         if (typeof value === 'string') {
             const hex = value.trim().replace(/^#|^0x/i, '');
             if (/^[0-9a-f]{6}$/i.test(hex)) return parseInt(hex, 16);
