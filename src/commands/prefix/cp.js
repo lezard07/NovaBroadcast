@@ -21,7 +21,7 @@ module.exports = {
 
         const container = buildContainer(config.colors.main,
             header,
-            txt(`**${e.right} Broadcast**\n- Launch a direct message broadcast campaign to your entire server or a targeted subset of members. You can send to __all members__ at once, or filter by status: __online (including idle and dnd)__, or __offline members only__. Choose between __normal text messages__ or __rich embeds__ with custom titles and colors. The system automatically distributes the workload across all active bot clients for maximum speed and reliability.`),
+            txt(`**${e.right} Broadcast**\n- Launch a direct message broadcast campaign to your entire server or a targeted subset of members. You can send to __all members__ at once, or filter by status: __online (including idle and dnd)__, or __offline members only__. Choose between __normal text messages__ or __rich embeds__ with custom titles and the configured accent color. The system automatically distributes the workload across all active bot clients for maximum speed and reliability.`),
             sep(false),
             txt(`**${e.right} Status**\n- View real-time system statistics including __total member count__, __active bot clients__, __estimated broadcast completion time__, and __current processing speed__. This helps you plan large-scale broadcasts efficiently before launching them.`),
             sep(),
