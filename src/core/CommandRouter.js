@@ -135,7 +135,6 @@ class CommandRouter {
             sep(),
             new ActionRowBuilder().addComponents(
                 new ButtonBuilder().setCustomId('bc_confirm').setEmoji(config.emojis.done).setLabel('Confirm').setStyle(ButtonStyle.Success),
-                this._editButton(),
                 new ButtonBuilder().setCustomId('bc_cancel').setEmoji(config.emojis.cancel).setLabel('Cancel').setStyle(ButtonStyle.Danger)
             )
         );
