@@ -8,9 +8,10 @@ const {
 
 const config = require('../../config');
 
-const COOLDOWN_TIME      = 1000;
-const MEMBER_COOLDOWN    = 100;
+const COOLDOWN_TIME       = 1000;
+const MEMBER_COOLDOWN     = 100;
 const REQUESTS_PER_SECOND = 1;
+const PROGRESS_INTERVAL   = 3000;
 const { sleep, createLogger, createProgressBar, buildContainer, txt, sep, headerSection } = require('./Toolkit');
 
 const logger = createLogger('BroadcastEngine');
@@ -121,6 +122,15 @@ class BroadcastEngine {
 
         if (!clientCount) { logger.error('No clients available'); return null; }
 
+        if (totalMembers === 0) {
+            logger.warn('Broadcast aborted: target has 0 members');
+            await this._updateUI(interaction, buildContainer(config.colors.error,
+                headerSection(interaction.guild, `**## ${config.emojis.dot} No Members Found**`, '- No members match the selected target, so nothing was sent. Please start over and choose another target.'),
+                sep()
+            ));
+            return null;
+        }
+
         const results = {
             totalMembers,
             successCount:   0,
@@ -128,7 +138,9 @@ class BroadcastEngine {
             failedMembers:  [],
             startTime:      Date.now(),
             lastUIUpdate:   Date.now(),
-            processedCount: 0
+            processedCount: 0,
+            uiBusy:         false,
+            uiPromise:      null
         };
 
         const rps    = REQUESTS_PER_SECOND * clientCount;
@@ -156,6 +168,8 @@ class BroadcastEngine {
         await Promise.all(chunks.map((chunk, i) =>
             this._processChunk({ client: valid[i % clientCount], chunk, message, results, interaction, msgType, embedTitle, embedColor, embedFooter, embedLink })
         ));
+
+        await results.uiPromise;
 
         logger.info(`Broadcast done — ✅ ${results.successCount}  ❌ ${results.failureCount}`);
         return this._finalize({ interaction, results, message, msgType, embedFooter, embedLink });
@@ -192,17 +206,22 @@ class BroadcastEngine {
             } finally {
                 this._decLoad(client);
                 results.processedCount++;
-
-                const pct = Math.floor(results.processedCount / results.totalMembers * 100);
-                const now = Date.now();
-                if (pct % 5 === 0 || now - results.lastUIUpdate > 3000 || results.processedCount === 1) {
-                    results.lastUIUpdate = now;
-                    await this._progressUI(interaction, results, pct);
-                }
-
+                this._maybeUpdateProgress(interaction, results);
                 await sleep(COOLDOWN_TIME / this.clients.length);
             }
         }
+    }
+
+    _maybeUpdateProgress(interaction, results) {
+        const now = Date.now();
+        if (results.uiBusy || now - results.lastUIUpdate < PROGRESS_INTERVAL) return;
+
+        results.uiBusy        = true;
+        results.lastUIUpdate  = now;
+        const pct             = Math.floor(results.processedCount / results.totalMembers * 100);
+
+        results.uiPromise = this._progressUI(interaction, results, pct)
+            .finally(() => { results.uiBusy = false; });
     }
 
     async _progressUI(interaction, results, pct) {
@@ -213,7 +232,7 @@ class BroadcastEngine {
         const etaMs     = avgMs * remaining;
         const etaMin    = Math.floor(etaMs / 60000);
         const etaSec    = Math.floor((etaMs % 60000) / 1000);
-        const curSpeed  = processed > 0 ? Math.round(processed / (elapsed / 1000)) : 0;
+        const curSpeed  = elapsed > 0 ? Math.round(processed / (elapsed / 1000)) : 0;
         const bar       = createProgressBar(pct);
 
         await this._updateUI(interaction, buildContainer(config.colors.main,
@@ -234,7 +253,7 @@ class BroadcastEngine {
 
     async _finalize({ interaction, results, message, msgType = 'normal', embedFooter = null, embedLink = null }) {
         const elapsed   = Date.now() - results.startTime;
-        const avgSpeed  = Math.round(results.totalMembers / (elapsed / 1000));
+        const avgSpeed  = elapsed > 0 ? Math.round(results.totalMembers / (elapsed / 1000)) : results.totalMembers;
         const pct       = Math.floor(results.successCount / results.totalMembers * 100);
         const bar       = createProgressBar(pct);
         const typeLabel = msgType === 'embed' ? `${config.emojis.emmsg} Embed` : `${config.emojis.msg} Normal`;
