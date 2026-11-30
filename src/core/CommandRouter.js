@@ -53,7 +53,7 @@ class CommandRouter {
     }
 
     _editButton() {
-        return new ButtonBuilder().setCustomId('bc_edit').setEmoji('✏️').setLabel('Edit').setStyle(ButtonStyle.Primary);
+        return new ButtonBuilder().setCustomId('bc_edit').setEmoji(config.emojis.pen).setLabel('Edit').setStyle(ButtonStyle.Success);
     }
 
     async _findTargetMember(guild, input) {
@@ -122,8 +122,7 @@ class CommandRouter {
                 new ButtonBuilder().setCustomId('target_offline').setEmoji(config.emojis.offline).setLabel('Offline').setStyle(ButtonStyle.Secondary),
                 new ButtonBuilder().setCustomId('target_person').setEmoji(config.emojis.person).setLabel('Personne').setStyle(ButtonStyle.Secondary),
                 new ButtonBuilder().setCustomId('bc_cancel').setEmoji(config.emojis.cancel).setLabel('Cancel').setStyle(ButtonStyle.Danger)
-            ),
-            new ActionRowBuilder().addComponents(this._editButton())
+            )
         );
     }
 
