@@ -28,7 +28,7 @@ Send DM broadcasts to your server members — fast, clean, and fully button-driv
 ### Installation
 
 ```bash
-git clone https://github.com/youruser/novabroadcast.git
+git clone https://github.com/lezard07/novabroadcast.git
 cd novabroadcast
 npm install
 ```
