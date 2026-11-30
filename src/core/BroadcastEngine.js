@@ -62,13 +62,30 @@ class BroadcastEngine {
         return chunks;
     }
 
-    _buildPayload(message, msgType, embedTitle, embedColor, embedFooter, guild, embedLink = null) {
+    _parseColor(value) {
+        if (typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 0xFFFFFF) return value;
+        if (typeof value === 'string') {
+            const hex = value.trim().replace(/^#|^0x/i, '');
+            if (/^[0-9a-f]{6}$/i.test(hex)) return parseInt(hex, 16);
+        }
+        return null;
+    }
+
+    _resolveColor(embedColor) {
+        const color = this._parseColor(embedColor) ?? this._parseColor(config.colors.main);
+        if (color === null) logger.warn(`Invalid embed color: "${embedColor}" / config.colors.main: "${config.colors.main}"`);
+        return color;
+    }
+
+    _buildPayload(message, msgType, embedTitle, embedColor, embedFooter, guild, embedLink = null, botUser = null) {
         if (msgType === 'embed') {
-            const color = parseInt((embedColor || config.colors.main).replace('#', ''), 16);
+            const bot     = botUser ?? this.clients[0]?.user;
+            const iconURL = bot?.displayAvatarURL({ size: 128 });
+
             const embed = new EmbedBuilder()
-                .setTitle(embedTitle || 'Announcement')
+                .setAuthor({ name: embedTitle || 'Announcement', iconURL })
                 .setDescription(message)
-                .setColor(color)
+                .setColor(this._resolveColor(embedColor))
                 .setTimestamp();
 
             if (guild?.iconURL()) {
@@ -76,7 +93,7 @@ class BroadcastEngine {
             }
 
             if (embedFooter) {
-                embed.setFooter({ text: embedFooter });
+                embed.setFooter({ text: embedFooter, iconURL });
             }
 
             const payload = { embeds: [embed] };
@@ -163,7 +180,7 @@ class BroadcastEngine {
                 if (!user) throw Object.assign(new Error('Cannot fetch user'), { code: -1 });
 
                 const guild   = member.guild;
-                const payload = this._buildPayload(message, msgType, embedTitle, embedColor, embedFooter, guild, embedLink);
+                const payload = this._buildPayload(message, msgType, embedTitle, embedColor, embedFooter, guild, embedLink, client.user);
                 await user.send(payload);
                 results.successCount++;
             } catch (e) {
@@ -221,7 +238,6 @@ class BroadcastEngine {
         const pct       = Math.floor(results.successCount / results.totalMembers * 100);
         const bar       = createProgressBar(pct);
         const typeLabel = msgType === 'embed' ? `${config.emojis.emmsg} Embed` : `${config.emojis.msg} Normal`;
-        const footerLabel = embedFooter ? `Footer: ${embedFooter}` : '';
         const guild     = interaction.guild;
 
         if (config.server.reportChannelId) {
